@@ -219,7 +219,11 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 		for i, n := range inbox {
 			inboxIDs[i] = n.ObjectID
 		}
-		if data["InboxLiked"], err = a.ap.Liked(r.Context(), actor, inboxIDs); err != nil {
+		if data["InboxLiked"], err = a.ap.Reacted(r.Context(), actor, vocab.LikeType, inboxIDs); err != nil {
+			util.ServerError(w, err)
+			return
+		}
+		if data["InboxShared"], err = a.ap.Reacted(r.Context(), actor, vocab.AnnounceType, inboxIDs); err != nil {
 			util.ServerError(w, err)
 			return
 		}

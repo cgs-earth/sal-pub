@@ -1,16 +1,25 @@
-{{/* Like and Reply buttons for a local note, or its like count when nobody is logged in. Expects a
-     Note. The buttons are wired up by static/app.js: Like posts a Like (or Undo) to the outbox, Reply
-     opens the New note dialog as a reply. */}}
+{{/* Like, Share and Reply buttons for a local note, or its like and share counts when nobody is
+     logged in. Only public notes can be shared. Expects a Note. The buttons are wired up by
+     static/app.js: Like and Share post a Like or Announce (or Undo) to the outbox, Reply opens the
+     New note dialog as a reply. */}}
 {{define "reactions"}}
   <span class="reactions">
     {{- if .CanReact}}
       <button type="button" class="small" data-like="{{.URI}}" aria-pressed="{{.Liked}}" title="Like">♥ {{.LikeCount}}</button>
+      {{- if .Public}}
+      <button type="button" class="small" data-share="{{.URI}}" aria-pressed="{{.Shared}}" title="Share">{{template "share-icon"}} {{.ShareCount}}</button>
+      {{- end}}
       <button type="button" class="small" data-reply="{{.URI}}" data-author="{{.AttributedTo}}">Reply</button>
     {{- else}}
       <a href="{{.Likes}}" title="Likes">♥ {{.LikeCount}}</a>
+      <a href="{{.Shares}}" title="Shares">{{template "share-icon"}} {{.ShareCount}}</a>
     {{- end}}
   </span>
 {{end}}
+
+{{/* The Share icon: the "repeat" icon from Material Design Icons (Pictogrammers, Apache License
+     2.0), drawn in the text colour so a pressed Share button is coloured like a pressed Like. */}}
+{{define "share-icon"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z"/></svg>{{end}}
 
 {{/* The object a note replies to, if any. Expects a Note. */}}
 {{define "in-reply-to"}}{{with .InReplyTo}}<div class="meta">in reply to <a href="{{.}}">{{.}}</a></div>{{end}}{{end}}

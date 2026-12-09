@@ -71,10 +71,14 @@ type Note struct {
 	Replies      string       // /notes/{id}/replies
 	Author       *store.Actor // set by PublicNotes and for local replies
 
+	Public bool // addressed to the public, so it can be shared
+
 	// Set by Notes and PublicNotes (see addInteractions).
 	LikeCount  int
-	Liked      bool   // the viewer likes it
-	CanReact   bool   // there is a viewer, who can like and reply
+	Liked      bool // the viewer likes it
+	ShareCount int
+	Shared     bool   // the viewer has shared it
+	CanReact   bool   // there is a viewer, who can like, share and reply
 	Mine       bool   // the viewer wrote it, and can edit and delete it
 	ReplyNotes []Note // public replies, oldest first, with their own replies; remote ones only have URI
 }
@@ -89,6 +93,7 @@ func (s *Server) noteView(note *vocab.Note) Note {
 		Likes:     note.ID.String() + "/likes",
 		Shares:    note.ID.String() + "/shares",
 		Replies:   note.ID.String() + "/replies",
+		Public:    isPublic(note),
 	}
 	if !vocab.IsNil(note.AttributedTo) {
 		n.AttributedTo = note.AttributedTo.GetLink().String()
@@ -162,8 +167,8 @@ func (s *Server) author(ctx context.Context, uri string, authors map[string]*sto
 	return authors[uri], nil
 }
 
-// addInteractions fills in n's like count, its public replies and, when
-// viewer isn't nil, whether viewer likes or wrote it. Local replies are
+// addInteractions fills in n's like and share counts, its public replies and,
+// when viewer isn't nil, whether viewer likes, shared or wrote it. Local replies are
 // loaded with their authors (cached in authors) and their own interactions,
 // so the whole thread below n is filled in; remote ones only get their URI.
 func (s *Server) addInteractions(ctx context.Context, n *Note, viewer *store.Actor, authors map[string]*store.Actor) error {
@@ -171,10 +176,16 @@ func (s *Server) addInteractions(ctx context.Context, n *Note, viewer *store.Act
 	if n.LikeCount, err = s.store.CollectionCount(ctx, n.Likes); err != nil {
 		return err
 	}
+	if n.ShareCount, err = s.store.CollectionCount(ctx, n.Shares); err != nil {
+		return err
+	}
 	if viewer != nil {
 		n.CanReact = true
 		n.Mine = n.AttributedTo == viewer.ActorURI
 		if n.Liked, err = s.store.CollectionContains(ctx, n.Likes, viewer.ActorURI); err != nil {
+			return err
+		}
+		if n.Shared, err = s.store.CollectionContains(ctx, n.Shares, viewer.ActorURI); err != nil {
 			return err
 		}
 	}
@@ -204,18 +215,19 @@ func (s *Server) addInteractions(ctx context.Context, n *Note, viewer *store.Act
 	return nil
 }
 
-// Liked returns which of the objects ids viewer has liked.
-func (s *Server) Liked(ctx context.Context, viewer *store.Actor, ids []string) (map[string]bool, error) {
-	liked := map[string]bool{}
+// Reacted returns which of the objects ids viewer has liked or shared (typ is
+// Like or Announce).
+func (s *Server) Reacted(ctx context.Context, viewer *store.Actor, typ vocab.ActivityVocabularyType, ids []string) (map[string]bool, error) {
+	reacted := map[string]bool{}
 	for _, id := range ids {
-		_, err := s.store.GetObject(ctx, reactionID(viewer, vocab.LikeType, id).String())
+		_, err := s.store.GetObject(ctx, reactionID(viewer, typ, id).String())
 		if err == nil {
-			liked[id] = true
+			reacted[id] = true
 		} else if !errors.Is(err, store.ErrNotFound) {
 			return nil, err
 		}
 	}
-	return liked, nil
+	return reacted, nil
 }
 
 // PublicNotes returns up to limit public notes from all local actors, newest

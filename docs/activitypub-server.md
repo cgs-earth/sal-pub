@@ -258,11 +258,13 @@ The home page's forms (`POST /notes`, `/follow` and `/unfollow`) build these act
 through the same code. Its Edit note dialog's Save and Delete buttons post `Update` and `Delete`
 activities to the outbox directly.
 
-Public posts, your outbox and your inbox have Like and Reply buttons. Like posts a `Like`, or an
-`Undo{Like}` when you already like the post. Reply opens the New note dialog with `in_reply_to` set
+Public posts, your outbox and your inbox have Like, Share and Reply buttons. Like posts a
+`Like`, or an `Undo{Like}` when you already like the post. Share posts an `Announce`, or an
+`Undo{Announce}` when you already shared it. Local posts that aren't public have no Share button;
+sharing a remote post that isn't public fails with the server's error. Reply opens the New note dialog with `in_reply_to` set
 and no To or CC fields: the server addresses the reply to the public with the post's author in CC if
 the post is public, and otherwise to its author only. `POST /notes` ignores `to` and `cc` when
-`in_reply_to` is given. Local posts also show their like count and their public replies.
+`in_reply_to` is given. Local posts also show their like and share counts and their public replies.
 Replies are only shown nested under the post they reply to, as a thread: a public reply to a post in
 the same list (the public posts, or your outbox) isn't listed on its own. Your replies to other
 people's posts stay in your outbox, with an "in reply to" link. Logged-out visitors see the counts
@@ -354,7 +356,6 @@ Keycloak. Then search for `@you@your-tunnel-host` from a Mastodon account.
 - The inbox ignores `Update` and `Delete`, so edited or deleted remote posts stay as first
   received, and deleted remote replies stay in `replies`. `Announce` only counts shares of local
   objects; boosted posts aren't shown.
-- The home page has no Share button, and doesn't show share counts.
 - `Like` and `Announce` of a remote object fetch whatever URL the user gives (SSRF, as below).
 - Remote posts are shown as plain text; there is no HTML sanitizer yet.
 - Notes are only accepted at each user's own inbox; there is no shared inbox.

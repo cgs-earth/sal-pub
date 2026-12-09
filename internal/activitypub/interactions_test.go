@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	pathpkg "path"
+	"slices"
 	"testing"
 
 	vocab "github.com/go-ap/activitypub"
@@ -216,14 +217,46 @@ func TestNotesShowLikesAndReplies(t *testing.T) {
 	assert.Equal(t, bob.ActorURI, notes[0].ReplyNotes[0].Author.ActorURI)
 }
 
-func TestLikedReportsRemoteLikes(t *testing.T) {
+func TestReactedReportsRemoteLikes(t *testing.T) {
 	s := crudServer(t)
 	bob := actorNamed("bob")
 	like := vocab.LikeNew(reactionID(bob, vocab.LikeType, "https://r.example/n/1"), vocab.IRI("https://r.example/n/1"))
 	require.NoError(t, s.store.CreateObject(context.Background(), like))
-	liked, err := s.Liked(context.Background(), bob, []string{"https://r.example/n/1", "https://r.example/n/2"})
+	liked, err := s.Reacted(context.Background(), bob, vocab.LikeType, []string{"https://r.example/n/1", "https://r.example/n/2"})
 	require.NoError(t, err)
 	assert.Equal(t, map[string]bool{"https://r.example/n/1": true}, liked)
+}
+
+func TestReactedSeparatesSharesFromLikes(t *testing.T) {
+	s := crudServer(t)
+	bob := actorNamed("bob")
+	share := vocab.AnnounceNew(reactionID(bob, vocab.AnnounceType, "https://r.example/n/1"), vocab.IRI("https://r.example/n/1"))
+	require.NoError(t, s.store.CreateObject(context.Background(), share))
+	ids := []string{"https://r.example/n/1"}
+	shared, err := s.Reacted(context.Background(), bob, vocab.AnnounceType, ids)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]bool{"https://r.example/n/1": true}, shared)
+	liked, err := s.Reacted(context.Background(), bob, vocab.LikeType, ids)
+	require.NoError(t, err)
+	assert.Empty(t, liked)
+}
+
+func TestNotesShowShares(t *testing.T) {
+	s := crudServer(t)
+	ctx := context.Background()
+	alice, bob := actorNamed("alice"), actorNamed("bob")
+	id := publish(t, s, alice, "news", []string{store.PublicAddress})
+	_, err := s.PostOutbox(ctx, bob, vocab.AnnounceNew("", vocab.IRI(s.NoteURI(id))))
+	require.NoError(t, err)
+
+	// The public notes include other tests' notes, so find this one.
+	notes, err := s.PublicNotes(ctx, 20, bob)
+	require.NoError(t, err)
+	i := slices.IndexFunc(notes, func(n Note) bool { return n.URI == s.NoteURI(id) })
+	require.NotEqual(t, -1, i)
+	assert.True(t, notes[i].Public)
+	assert.Equal(t, 1, notes[i].ShareCount)
+	assert.True(t, notes[i].Shared, "bob shared it")
 }
 
 func TestRepliesAreOnlyShownNested(t *testing.T) {
