@@ -60,10 +60,6 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /users/{username}/followers", s.followers)
 	mux.HandleFunc("GET /users/{username}/following", s.following)
 	mux.HandleFunc("GET /notes", s.publicNotes)
-	mux.HandleFunc("GET /notes/{id}", s.note)
-	mux.HandleFunc("GET /notes/{id}/{collection}", func(w http.ResponseWriter, r *http.Request) {
-		s.ServeInteractions(w, r, nil)
-	})
 }
 
 // Handle returns the fediverse handle for a username, e.g. @alice@example.org.
@@ -376,8 +372,9 @@ func (s *Server) publicNotes(w http.ResponseWriter, r *http.Request) {
 	writeAP(w, orderedCollection(vocab.IRI(s.publicNotesID()), total, notes))
 }
 
-// note serves a single local note.
-func (s *Server) note(w http.ResponseWriter, r *http.Request) {
+// ServeNote writes /notes/{id}. viewer is the logged-in actor, or nil: a
+// non-public note is only shown to a viewer that canSee it.
+func (s *Server) ServeNote(w http.ResponseWriter, r *http.Request, viewer *store.Actor) {
 	it, err := s.store.GetObject(r.Context(), s.NoteURI(r.PathValue("id")))
 	if errors.Is(err, store.ErrNotFound) {
 		http.NotFound(w, r)
@@ -386,9 +383,8 @@ func (s *Server) note(w http.ResponseWriter, r *http.Request) {
 		util.ServerError(w, err)
 		return
 	}
-	// Fetches aren't authenticated, so non-public notes are hidden.
 	note, err := vocab.ToObject(it)
-	if err != nil || note.Type != vocab.NoteType || !isPublic(note) {
+	if err != nil || note.Type != vocab.NoteType || !s.canSee(r.Context(), note, viewer) {
 		http.NotFound(w, r)
 		return
 	}

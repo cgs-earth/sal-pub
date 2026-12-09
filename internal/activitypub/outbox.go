@@ -118,7 +118,7 @@ func (s *Server) PostOutbox(ctx context.Context, a *store.Actor, it vocab.Item) 
 					return nil, invalid("inReplyTo must be an http(s) URL")
 				}
 				it, err := s.loadObject(ctx, a, inReplyTo)
-				if parent, perr := vocab.ToObject(it); err != nil || perr != nil || !canSee(parent, a) {
+				if parent, perr := vocab.ToObject(it); err != nil || perr != nil || !s.canSee(ctx, parent, a) {
 					return nil, invalid("inReplyTo %s not found", inReplyTo)
 				}
 			}

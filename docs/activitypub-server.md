@@ -98,7 +98,7 @@ Fixed values that used to be variables:
 | `POST /users/{username}/outbox` | Performs an activity as you (client-to-server; see [Posting to the outbox](#posting-to-the-outbox)). Session-authenticated and protected against cross-origin posts. |
 | `GET /users/{username}/followers`, `/following` | Collections. `following` lists accepted follows only. |
 | `GET /notes` | Latest 50 public notes from all users, as an `OrderedCollection` of `Note` objects. |
-| `GET /notes/{id}` | A single public note (404 for non-public notes). |
+| `GET /notes/{id}` | A single note. A non-public note is only shown to a logged-in user (session or `Authorization: Bearer` token) who is its author, is in its `to`/`cc`, or follows its author when it's addressed to their followers; everyone else gets a 404. |
 | `POST /objects`, `GET/PUT/DELETE /objects/{id}` | CRUD for generic objects (see [Objects](#objects)). |
 | `GET /notes/{id}/likes`, `/shares`, `/replies` (and the same under `/objects/{id}`) | A note's or object's interactions (see [Likes, shares and replies](#likes-shares-and-replies)). |
 
@@ -142,8 +142,11 @@ every follower's inbox. Every other address is fetched as an actor (with a signe
 note goes to its `sharedInbox`, or its `inbox` if it has no shared inbox. Each inbox gets the note
 once, and addresses that don't resolve to an actor with an inbox are logged and skipped.
 
-The outbox and `GET /notes/{id}` aren't authenticated, so they only show notes addressed to
-`public`. Your own home page lists all of your notes, with their addressing.
+The outbox isn't authenticated, so it only shows notes addressed to `public`. `GET /notes/{id}`
+shows a non-public note only to a logged-in user who can see it: its author, an actor in its
+`to`/`cc`, or a follower when the note is addressed to its author's followers collection. A client
+such as the `ap` CLI can therefore fetch notes in its inbox with its bearer token. Your own home
+page lists all of your notes, with their addressing.
 
 Notes are stored as `Note` objects in the generic object store (see [Objects](#objects)), with
 ids `<SALPUB_HOSTNAME>/notes/{id}` and their `to`/`cc` as given. Each note is listed in its author's
