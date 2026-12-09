@@ -8,9 +8,11 @@
 		}
 	}
 
-	# Serve the realm's OIDC discovery document at the root (the issuer stays the realm URL).
-	handle /.well-known/openid-configuration {
-		rewrite * /auth/realms/sal/.well-known/openid-configuration
+	# Serve the realm's OIDC discovery and OAuth server metadata at the root (the issuer stays the
+	# realm URL). Clients such as the ap CLI look for the latter at the actor's host.
+	@discovery path /.well-known/openid-configuration /.well-known/oauth-authorization-server
+	handle @discovery {
+		rewrite * /auth/realms/sal{path}
 		reverse_proxy keycloak:8080 {
 			header_up Host {host}
 		}

@@ -206,7 +206,7 @@ func (s *Server) addReply(ctx context.Context, note *vocab.Note) error {
 	if !s.isLocalObject(parent) {
 		return nil
 	}
-	if _, err := s.store.GetObject(ctx, parent); errors.Is(err, store.ErrNotFound) {
+	if _, err := s.loadObject(ctx, nil, parent); errors.Is(err, store.ErrNotFound) {
 		return nil
 	} else if err != nil {
 		return err

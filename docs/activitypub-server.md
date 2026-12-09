@@ -18,6 +18,8 @@ Caddy serves everything at `SALPUB_HOSTNAME`:
 - `/auth/*` goes to Keycloak.
 - `/.well-known/openid-configuration` is proxied to the realm's discovery document
   (`/auth/realms/<realm>/.well-known/openid-configuration`). The issuer inside it is still the realm URL.
+  `/.well-known/oauth-authorization-server` is proxied the same way (see
+  [Command-line clients](#command-line-clients)).
 - Everything else goes to the `salpub` container, built from the root `Dockerfile`.
 
 Open `SALPUB_HOSTNAME` and choose **Log in with Keycloak**. The first login creates your actor, and
@@ -292,6 +294,51 @@ A reply is a `Create{Note}` whose note has `inReplyTo`. A local parent must exis
 you. The reply isn't addressed to the parent's author automatically: put them in `cc` so they
 receive it. Public replies to local objects, from local or remote users, are listed in the parent's
 `replies`. Deleting a local reply removes it from there.
+
+## Command-line clients
+
+The [`ap`](https://github.com/evanp/ap) CLI logs in with OAuth. It reads
+`/.well-known/oauth-authorization-server` at the actor's host, which Caddy proxies to the realm.
+Keycloak runs with its experimental `cimd` feature (`docker/keycloak/Dockerfile`), so that document
+has `client_id_metadata_document_supported: true`. The CLI then uses its
+[Client ID Metadata Document](https://evanp.github.io/ap/cimd.json) URL as its client ID instead of
+registering itself.
+
+The client is also set up in the realm (`docker/keycloak/sal.json`). The client:
+
+- has client ID `https://evanp.github.io/ap/cimd.json`;
+- is a public client, with PKCE (`S256`) required;
+- has the redirect URI `http://127.0.0.1:63546/callback`;
+- asks for your consent at login.
+
+The client gets these scopes:
+
+- `basic` by default, so its tokens carry your Keycloak subject.
+- `read` and `write` as optional scopes. The CLI asks for these, and Keycloak rejects scopes it
+  doesn't know.
+
+The client's access tokens are issued for `sal-pub`, through an audience mapper.
+
+sal-pub accepts these tokens as `Authorization: Bearer` on every route that otherwise uses the
+session cookie, such as `POST /users/{username}/outbox` and `GET /users/{username}/inbox`. A token
+is accepted only if it meets all of these:
+
+- it is an access token (`typ` is `Bearer`) from the realm;
+- it is issued for `sal-pub`;
+- it has the `read` scope for `GET` and `HEAD`, or the `write` scope for other methods.
+
+The token's subject must already have an actor, so log in through the browser once first. With
+that, `ap create note --public "Hello"` posts a note.
+
+Defining `read` and `write` means `sal.json` lists every client scope, including Keycloak's built-in
+ones (`basic`, `profile`, …) and the realm's default scope lists. An import that lists any
+client scopes creates none of the built-in ones, and a client scope that isn't defined is dropped
+from a client without an error. The realm is only imported into a fresh database. So on an existing
+Keycloak, add the client and scopes in the admin console.
+
+Against a local stack, Caddy's certificate is signed by its own CA, which Python doesn't trust. Point
+`REQUESTS_CA_BUNDLE` at a bundle that includes Caddy's root
+(`/data/caddy/pki/authorities/local/root.crt` in the `caddy` container).
 
 ## Federating with real servers
 
