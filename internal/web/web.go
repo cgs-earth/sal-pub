@@ -128,6 +128,7 @@ func (a *App) Register(mux *http.ServeMux) {
 	mux.Handle("DELETE /objects/{id}", csrf.Handler(a.requireActor(a.ap.ServeDeleteObject)))
 	mux.Handle("POST /follow", csrf.Handler(a.requireActor(a.follow)))
 	mux.Handle("POST /unfollow", csrf.Handler(a.requireActor(a.unfollow)))
+	mux.Handle("POST /proxy", csrf.Handler(a.requireActor(a.ap.ServeProxy)))
 }
 
 // currentActor returns the logged-in user's actor, or nil if not logged in.
@@ -155,7 +156,8 @@ func (a *App) currentActor(r *http.Request) (*store.Actor, error) {
 // bearerSubject returns the Keycloak subject of r's bearer token, or "" if
 // the token isn't valid for the request. It must be an access token (typ
 // Bearer) from the realm, for the sal-pub audience, with the read scope for
-// GET and HEAD and the write scope for other methods.
+// GET and HEAD and POST /proxy (which only reads), and the write scope for
+// other requests.
 func (a *App) bearerSubject(r *http.Request) string {
 	token, err := a.verifier.Verify(r.Context(), strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 	if err != nil {
@@ -169,7 +171,7 @@ func (a *App) bearerSubject(r *http.Request) string {
 		return ""
 	}
 	need := "write"
-	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.URL.Path == "/proxy" {
 		need = "read"
 	}
 	if !slices.Contains(strings.Fields(c.Scope), need) {

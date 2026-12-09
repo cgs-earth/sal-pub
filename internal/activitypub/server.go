@@ -47,7 +47,7 @@ func New(s *store.Store, baseURL string) (*Server, error) {
 		store:   s,
 		baseURL: strings.TrimRight(baseURL, "/"),
 		domain:  u.Host,
-		client:  &http.Client{Timeout: 10 * time.Second},
+		client:  newFederationClient(),
 	}, nil
 }
 
@@ -208,6 +208,7 @@ func (s *Server) actorDocument(a *store.Actor) *vocab.Person {
 	p.Outbox = id.AddPath("outbox")
 	p.Followers = id.AddPath("followers")
 	p.Following = id.AddPath("following")
+	p.Endpoints = &vocab.Endpoints{ProxyURL: vocab.IRI(s.baseURL + "/proxy")} // ServeProxy
 	p.PublicKey = vocab.PublicKey{
 		ID:           vocab.IRI(a.PublicKeyID),
 		Owner:        id,

@@ -90,7 +90,8 @@ Fixed values that used to be variables:
 | `POST /logout` | Clears the session, then ends the Keycloak SSO session through its end-session endpoint and returns to `SALPUB_HOSTNAME`. |
 | `POST /notes` | Publishes a note. Form fields: `content`, `to`, `cc` (see [Addressing](#addressing)), and optionally `in_reply_to`. Session-authenticated and protected against cross-origin posts. |
 | `GET /.well-known/webfinger?resource=acct:user@host` | WebFinger lookup. |
-| `GET /users/{username}` | Actor (`Person`) with its public key. |
+| `GET /users/{username}` | Actor (`Person`) with its public key and `endpoints.proxyUrl`. |
+| `POST /proxy` | Fetches the remote object in form field `id`, signed as you, and returns it (see [Fetching remote objects](#fetching-remote-objects)). Session- or token-authenticated. |
 | `POST /follow`, `POST /unfollow` | Follow or unfollow the actor in form field `target` (see [Following](#following)). Session-authenticated and protected against cross-origin posts. |
 | `POST /users/{username}/inbox` | Accepts `Follow`, `Undo{Follow}`, `Accept`/`Reject` of the user's own follows, `Create{Note}`, and `Like`, `Announce` and their `Undo` (see [Inbox](#inbox) and [Likes, shares and replies](#likes-shares-and-replies)). Requires a valid HTTP Signature. |
 | `GET /users/{username}/outbox` | Latest 50 public `Create{Note}` activities. |
@@ -327,10 +328,12 @@ is accepted only if it meets all of these:
 
 - it is an access token (`typ` is `Bearer`) from the realm;
 - it is issued for `sal-pub`;
-- it has the `read` scope for `GET` and `HEAD`, or the `write` scope for other methods.
+- it has the `read` scope for `GET`, `HEAD` and `POST /proxy` (which only reads), or the `write`
+  scope for other requests.
 
 The token's subject must already have an actor, so log in through the browser once first. With
-that, `ap create note --public "Hello"` posts a note.
+that, `ap create note --public "Hello"` posts a note, and `ap followers` lists your followers through
+the proxy (see [Fetching remote objects](#fetching-remote-objects)).
 
 Defining `read` and `write` means `sal.json` lists every client scope, including Keycloak's built-in
 ones (`basic`, `profile`, …) and the realm's default scope lists. An import that lists any
@@ -341,6 +344,37 @@ Keycloak, add the client and scopes in the admin console.
 Against a local stack, Caddy's certificate is signed by its own CA, which Python doesn't trust. Point
 `REQUESTS_CA_BUNDLE` at a bundle that includes Caddy's root
 (`/data/caddy/pki/authorities/local/root.crt` in the `caddy` container).
+
+## Fetching remote objects
+
+Clients don't fetch objects on other servers themselves: many servers only answer signed requests.
+Each actor document has `endpoints.proxyUrl` (`<base>/proxy`), as in the ActivityPub spec. A
+signed-in client POSTs the object's id to it as the form field `id`, and gets the object back. The
+server fetches it with a request signed with your actor's key.
+
+| Request | Response |
+|---|---|
+| An https id on another server | `200` and the object's JSON, as `application/activity+json`. |
+| No id, not https, or an id on this server (read it directly) | `400`. |
+| A host that resolves to an address that isn't public | `403` (see below). |
+| The other server fails, or doesn't return JSON | `502` with the reason. |
+
+### Outbound requests
+
+Signed-in users choose many of the URLs the server requests: recipients, follow targets, liked and
+shared objects, and the proxy's ids. So every request to another server, including WebFinger and
+key fetches, goes through one client that:
+
+- only makes `https` requests, including when following redirects;
+- only connects to public addresses. It refuses loopback, private (RFC 1918 and `fc00::/7`),
+  link-local (including the cloud metadata server at `169.254.169.254`), carrier-grade NAT, NAT64
+  and multicast addresses. The check runs when connecting, after DNS resolution, so a hostname that
+  resolves to an internal address is refused as well;
+- ignores `HTTP_PROXY`, since a proxy would bypass the address check.
+
+So two sal-pub instances on one machine or one Docker network can't federate with each other, and
+plain-HTTP actors elsewhere can't be reached. Use public HTTPS hostnames, for example tunnels (see
+below).
 
 ## Federating with real servers
 
@@ -356,13 +390,12 @@ Keycloak. Then search for `@you@your-tunnel-host` from a Mastodon account.
 - The inbox ignores `Update` and `Delete`, so edited or deleted remote posts stay as first
   received, and deleted remote replies stay in `replies`. `Announce` only counts shares of local
   objects; boosted posts aren't shown.
-- `Like` and `Announce` of a remote object fetch whatever URL the user gives (SSRF, as below).
 - Remote posts are shown as plain text; there is no HTML sanitizer yet.
 - Notes are only accepted at each user's own inbox; there is no shared inbox.
-- Like note recipients, follow targets are fetched from whatever a signed-in user enters (SSRF).
 - Private keys are stored in plaintext in Postgres.
 - Recipients must be full actor URLs; `@user@host` handles aren't resolved through WebFinger yet.
-- The server fetches whatever recipient URLs a signed-in user enters, so a signed-in user can make it
-  request arbitrary URLs, including internal hosts (SSRF).
+- The server still requests whatever public https URLs a signed-in user enters (recipients, follow
+  targets, liked objects, the proxy), and the proxy returns what it gets. Internal addresses are
+  refused (see [Outbound requests](#outbound-requests)), but there are no rate limits.
 - Non-public notes can't be fetched by their recipients' servers, because fetches aren't
   authenticated (only the pushed copy arrives).
