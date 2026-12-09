@@ -55,11 +55,52 @@ func TestPublishNoteKeepsNonPublicNoteOutOfOutbox(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, in, "a non-public note must not be in the outbox")
 
+	assert.Equal(t, http.StatusNotFound, getNote(s, id, nil).Code, "GET /notes/{id}")
+}
+
+// getNote runs GET /notes/{id} as viewer (nil when not logged in).
+func getNote(s *Server, id string, viewer *store.Actor) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(http.MethodGet, "/notes/"+id, nil)
 	r.SetPathValue("id", id)
 	w := httptest.NewRecorder()
-	s.note(w, r)
-	assert.Equal(t, http.StatusNotFound, w.Code, "GET /notes/{id}")
+	s.ServeNote(w, r, viewer)
+	return w
+}
+
+func TestServeNoteShowsDirectNoteToRecipient(t *testing.T) {
+	s, a, b := crudServer(t), actorNamed("alice"), actorNamed("bob")
+	id := publish(t, s, a, "for bob", []string{b.ActorURI})
+
+	assert.Equal(t, http.StatusOK, getNote(s, id, b).Code)
+}
+
+func TestServeNoteShowsDirectNoteToAuthor(t *testing.T) {
+	s, a, b := crudServer(t), actorNamed("alice"), actorNamed("bob")
+	id := publish(t, s, a, "for bob", []string{b.ActorURI})
+
+	assert.Equal(t, http.StatusOK, getNote(s, id, a).Code)
+}
+
+func TestServeNoteHidesDirectNoteFromOthers(t *testing.T) {
+	s, a, b, c := crudServer(t), actorNamed("alice"), actorNamed("bob"), actorNamed("carol")
+	id := publish(t, s, a, "for bob", []string{b.ActorURI})
+
+	assert.Equal(t, http.StatusNotFound, getNote(s, id, c).Code)
+}
+
+func TestServeNoteShowsFollowersNoteToFollower(t *testing.T) {
+	s, a, b := crudServer(t), actorNamed("alice"), actorNamed("bob")
+	require.NoError(t, s.store.AddToCollection(context.Background(), FollowersURI(a), b.ActorURI))
+	id := publish(t, s, a, "for followers", []string{FollowersURI(a)})
+
+	assert.Equal(t, http.StatusOK, getNote(s, id, b).Code)
+}
+
+func TestServeNoteHidesFollowersNoteFromNonFollower(t *testing.T) {
+	s, a, b := crudServer(t), actorNamed("alice"), actorNamed("bob")
+	id := publish(t, s, a, "for followers", []string{FollowersURI(a)})
+
+	assert.Equal(t, http.StatusNotFound, getNote(s, id, b).Code)
 }
 
 // noteUpdate returns an Update-ready Note with id /notes/{id} and plain text.

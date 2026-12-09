@@ -53,7 +53,7 @@ func (s *Server) loadObject(ctx context.Context, a *store.Actor, id string) (*vo
 		if err != nil {
 			return nil, fmt.Errorf("decode object: %w", err)
 		}
-		if !canSee(obj, a) {
+		if !s.canSee(ctx, obj, a) {
 			return nil, store.ErrNotFound
 		}
 		return obj, nil
@@ -201,7 +201,7 @@ func (s *Server) ServeObject(w http.ResponseWriter, r *http.Request, viewer *sto
 		util.ServerError(w, fmt.Errorf("decode object: %w", err))
 		return
 	}
-	if !canSee(obj, viewer) {
+	if !s.canSee(r.Context(), obj, viewer) {
 		http.NotFound(w, r)
 		return
 	}

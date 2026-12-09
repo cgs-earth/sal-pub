@@ -121,6 +121,8 @@ func (a *App) Register(mux *http.ServeMux) {
 	mux.Handle("POST /notes", csrf.Handler(a.requireActor(a.postNote)))
 	mux.HandleFunc("GET /users/{username}/inbox", a.readInbox)
 	mux.Handle("POST /users/{username}/outbox", csrf.Handler(a.requireActor(a.postOutbox)))
+	mux.HandleFunc("GET /notes/{id}", a.withViewer(a.ap.ServeNote))
+	mux.HandleFunc("GET /notes/{id}/{collection}", a.withViewer(a.ap.ServeInteractions))
 	mux.HandleFunc("GET /objects/{id}", a.withViewer(a.ap.ServeObject))
 	mux.HandleFunc("GET /objects/{id}/{collection}", a.withViewer(a.ap.ServeInteractions))
 	mux.Handle("POST /objects", csrf.Handler(a.requireActor(a.ap.ServeCreateObject)))

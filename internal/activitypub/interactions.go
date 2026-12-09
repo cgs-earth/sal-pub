@@ -7,7 +7,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -57,10 +59,38 @@ func setInteractionCollections(obj *vocab.Object) {
 }
 
 // canSee reports whether viewer (nil when not logged in) may see obj: it is
-// public, or viewer is its author.
-func canSee(obj *vocab.Object, viewer *store.Actor) bool {
-	return isPublic(obj) ||
-		viewer != nil && !vocab.IsNil(obj.AttributedTo) && obj.AttributedTo.GetLink().String() == viewer.ActorURI
+// public, viewer is its author or one of its addressees, or it is addressed to
+// its author's followers collection and viewer is in it.
+func (s *Server) canSee(ctx context.Context, obj *vocab.Object, viewer *store.Actor) bool {
+	if isPublic(obj) {
+		return true
+	}
+	if viewer == nil {
+		return false
+	}
+	var author string
+	if !vocab.IsNil(obj.AttributedTo) {
+		author = obj.AttributedTo.GetLink().String()
+	}
+	if author == viewer.ActorURI {
+		return true
+	}
+	for _, it := range slices.Concat(obj.To, obj.CC, obj.Bto, obj.BCC) {
+		addr := it.GetLink().String()
+		if addr == viewer.ActorURI {
+			return true
+		}
+		if author != "" && addr == author+"/followers" {
+			follows, err := s.store.CollectionContains(ctx, addr, viewer.ActorURI)
+			if err != nil {
+				log.Printf("check %s for %s: %v", addr, viewer.ActorURI, err)
+			}
+			if follows {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // reactionID is the id of a's Like or Announce (typ) of objectID.
@@ -233,7 +263,7 @@ func (s *Server) ServeInteractions(w http.ResponseWriter, r *http.Request, viewe
 		util.ServerError(w, err)
 		return
 	}
-	if obj, err := vocab.ToObject(it); err != nil || !canSee(obj, viewer) {
+	if obj, err := vocab.ToObject(it); err != nil || !s.canSee(r.Context(), obj, viewer) {
 		http.NotFound(w, r)
 		return
 	}

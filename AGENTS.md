@@ -126,8 +126,10 @@ with a fresh database.
 - **Likes, shares and replies** of local objects are collections named `<object>/likes`, `/shares`
   (actor URIs, served as counts only) and `/replies` (public reply ids); see `interactions.go`. A
   local actor's own `Like`/`Announce` is stored with an id derived from its object (`reactionID`).
-- **Note visibility.** Fetches of the outbox and `GET /notes/{id}` aren't authenticated, so they must
-  only return notes addressed to `store.PublicAddress`. Keep that filter on any new note endpoint.
+- **Note visibility.** Fetches of the outbox aren't authenticated, so it must only return notes
+  addressed to `store.PublicAddress`. `GET /notes/{id}` and `/objects/{id}` are routed in `web`
+  through `withViewer` and filter with `Server.canSee` (public, author, addressee, or follower of a
+  followers-addressed object). Keep one of those filters on any new note endpoint.
 
 ## Deployment specifics
 
