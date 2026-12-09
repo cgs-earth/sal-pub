@@ -12,6 +12,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -130,9 +131,17 @@ func (a *App) Register(mux *http.ServeMux) {
 }
 
 // currentActor returns the logged-in user's actor, or nil if not logged in.
+// A request with an Authorization: Bearer token (from a client such as the
+// ap CLI) is logged in by that token alone; otherwise the session cookie is
+// used. The actor must already exist, from a login in the browser.
 func (a *App) currentActor(r *http.Request) (*store.Actor, error) {
-	session, _ := a.sessions.Get(r, sessionName) // a bad cookie just means a new session
-	subject, _ := session.Values["subject"].(string)
+	var subject string
+	if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+		subject = a.bearerSubject(r)
+	} else {
+		session, _ := a.sessions.Get(r, sessionName) // a bad cookie just means a new session
+		subject, _ = session.Values["subject"].(string)
+	}
 	if subject == "" {
 		return nil, nil
 	}
@@ -141,6 +150,32 @@ func (a *App) currentActor(r *http.Request) (*store.Actor, error) {
 		return nil, nil
 	}
 	return actor, err
+}
+
+// bearerSubject returns the Keycloak subject of r's bearer token, or "" if
+// the token isn't valid for the request. It must be an access token (typ
+// Bearer) from the realm, for the sal-pub audience, with the read scope for
+// GET and HEAD and the write scope for other methods.
+func (a *App) bearerSubject(r *http.Request) string {
+	token, err := a.verifier.Verify(r.Context(), strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+	if err != nil {
+		return ""
+	}
+	var c struct {
+		Type  string `json:"typ"`
+		Scope string `json:"scope"`
+	}
+	if err := token.Claims(&c); err != nil || c.Type != "Bearer" {
+		return ""
+	}
+	need := "write"
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		need = "read"
+	}
+	if !slices.Contains(strings.Fields(c.Scope), need) {
+		return ""
+	}
+	return token.Subject
 }
 
 func (a *App) home(w http.ResponseWriter, r *http.Request) {
