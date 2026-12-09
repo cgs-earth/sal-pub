@@ -22,6 +22,7 @@ button, .button { font: inherit; cursor: pointer; border-radius: .5rem; padding:
   border: 1px solid var(--border); background: var(--surface); color: var(--text); text-decoration: none; }
 button.primary, .button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 button.small { padding: .15rem .6rem; font-size: .8rem; }
+.icon { width: 1.1em; height: 1.1em; vertical-align: -.2em; fill: currentColor; }
 button.danger { color: var(--danger); }
 input[type=text], textarea { width: 100%; font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--border); border-radius: .5rem; padding: .5rem .6rem; }

@@ -34,6 +34,7 @@ func loggedInData() map[string]any {
 		}},
 		"Inbox":        []store.InboxNote{{ObjectID: "https://r.example/n/1", AttributedTo: "https://r.example/u/bob", Content: "<p>hello <script>x</script></p>"}},
 		"InboxLiked":   map[string]bool{"https://r.example/n/1": true},
+		"InboxShared":  map[string]bool{},
 		"Following":    []activitypub.FollowStatus{{TargetURI: "https://r.example/u/bob", Accepted: false}},
 		"Followers":    []string{"https://r.example/u/carol"},
 		"MaxNoteChars": activitypub.MaxNoteChars,
@@ -144,9 +145,31 @@ func TestHomeLoggedOutShowsLikeCountWithoutButtons(t *testing.T) {
 	out := render(t, map[string]any{"PublicNotes": []activitypub.Note{{
 		ID: "n1", Content: "<p>pub</p>", Author: &store.Actor{Username: "bob"},
 		Likes: "https://sal.example/notes/n1/likes", LikeCount: 2,
+		Shares: "https://sal.example/notes/n1/shares", ShareCount: 4,
 	}}})
 	assert.Contains(t, out, `<a href="https://sal.example/notes/n1/likes" title="Likes">♥ 2</a>`)
+	assert.Contains(t, out, `<a href="https://sal.example/notes/n1/shares" title="Shares"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z"/></svg> 4</a>`)
 	assert.NotContains(t, out, "data-like")
+	assert.NotContains(t, out, "data-share")
+}
+
+func TestHomePublicNoteHasShareButton(t *testing.T) {
+	data := loggedInData()
+	note := &data["Notes"].([]activitypub.Note)[0]
+	note.CanReact, note.Public, note.Shared, note.ShareCount = true, true, true, 2
+	assert.Contains(t, render(t, data), `data-share="https://sal.example/notes/n1" aria-pressed="true" title="Share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z"/></svg> 2</button>`)
+}
+
+func TestHomeNonPublicNoteHasNoShareButton(t *testing.T) {
+	data := loggedInData()
+	data["Notes"].([]activitypub.Note)[0].CanReact = true
+	assert.NotContains(t, render(t, data), `data-share="https://sal.example/notes/n1"`)
+}
+
+func TestHomeInboxNotesHaveShare(t *testing.T) {
+	data := loggedInData()
+	data["InboxShared"] = map[string]bool{"https://r.example/n/1": true}
+	assert.Contains(t, render(t, data), `data-share="https://r.example/n/1" aria-pressed="true" title="Share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z"/></svg></button>`)
 }
 
 func TestHomeShowsRepliesAndInReplyTo(t *testing.T) {

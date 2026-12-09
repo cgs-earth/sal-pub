@@ -48,7 +48,7 @@ for (const b of document.querySelectorAll('[data-reply]')) {
   b.addEventListener('click', () => openCompose(b.dataset.reply));
 }
 
-// Editing, deleting and liking post an activity to the user's outbox, then
+// Editing, deleting, liking and sharing post an activity to the user's outbox, then
 // reload the page. Errors are shown in an alert.
 const outbox = document.getElementById('notes').dataset.outbox;
 async function postActivity(activity) {
@@ -92,10 +92,13 @@ document.getElementById('edit-delete').addEventListener('click', () => {
   }
 });
 
-// Like buttons like their object, or undo the like when it is pressed.
-for (const b of document.querySelectorAll('[data-like]')) {
-  b.addEventListener('click', () => {
-    const like = { type: 'Like', object: b.dataset.like };
-    postActivity(b.getAttribute('aria-pressed') === 'true' ? { type: 'Undo', object: like } : like);
-  });
+// Like and Share buttons like or share (Announce) their object, or undo it
+// when the button is pressed.
+for (const [attr, type] of [['like', 'Like'], ['share', 'Announce']]) {
+  for (const b of document.querySelectorAll(`[data-${attr}]`)) {
+    b.addEventListener('click', () => {
+      const act = { type, object: b.dataset[attr] };
+      postActivity(b.getAttribute('aria-pressed') === 'true' ? { type: 'Undo', object: act } : act);
+    });
+  }
 }
