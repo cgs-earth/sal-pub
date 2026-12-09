@@ -101,3 +101,10 @@ func TestBearerTokenFromOtherKeyIsRejected(t *testing.T) {
 	_, other := bearerApp(t)
 	assert.Empty(t, app.bearerSubject(bearerRequest(http.MethodPost, signToken(t, other, cliClaims("read write")))))
 }
+
+func TestBearerReadScopeAllowsProxyPost(t *testing.T) {
+	app, key := bearerApp(t)
+	r := httptest.NewRequest(http.MethodPost, "/proxy", nil)
+	r.Header.Set("Authorization", "Bearer "+signToken(t, key, cliClaims("read")))
+	assert.Equal(t, "alice-sub", app.bearerSubject(r), "the proxy only reads")
+}
