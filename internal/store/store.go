@@ -201,21 +201,24 @@ func (s *Store) AddInboxNote(ctx context.Context, actorID string, n InboxNote) e
 	return nil
 }
 
-// UpdateInboxNotes replaces the content of the note objectID in every inbox
-// it was delivered to.
-func (s *Store) UpdateInboxNotes(ctx context.Context, objectID, content string) error {
+// UpdateInboxNotes replaces the content of the note objectID, by attributedTo,
+// in every inbox it was delivered to.
+func (s *Store) UpdateInboxNotes(ctx context.Context, objectID, attributedTo, content string) error {
 	if _, err := s.db.ExecContext(ctx,
-		`UPDATE inbox_notes SET content = $2 WHERE object_id = $1`, objectID, content,
+		`UPDATE inbox_notes SET content = $3 WHERE object_id = $1 AND attributed_to = $2`,
+		objectID, attributedTo, content,
 	); err != nil {
 		return fmt.Errorf("update inbox notes: %w", err)
 	}
 	return nil
 }
 
-// DeleteInboxNotes removes the note objectID from every inbox it was
-// delivered to.
-func (s *Store) DeleteInboxNotes(ctx context.Context, objectID string) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM inbox_notes WHERE object_id = $1`, objectID); err != nil {
+// DeleteInboxNotes removes the note objectID, by attributedTo, from every
+// inbox it was delivered to.
+func (s *Store) DeleteInboxNotes(ctx context.Context, objectID, attributedTo string) error {
+	if _, err := s.db.ExecContext(ctx,
+		`DELETE FROM inbox_notes WHERE object_id = $1 AND attributed_to = $2`, objectID, attributedTo,
+	); err != nil {
 		return fmt.Errorf("delete inbox notes: %w", err)
 	}
 	return nil

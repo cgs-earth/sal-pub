@@ -120,3 +120,18 @@ func TestRemoveFromCollection(t *testing.T) {
 	assert.False(t, ok, "item still in collection after remove")
 	assert.ErrorIs(t, s.RemoveFromCollection(ctx, coll, item), ErrNotFound, "second remove")
 }
+
+func TestRemoveFromCollectionsMatchesSuffixOnly(t *testing.T) {
+	s, ctx, item := testStore(t), context.Background(), uniqueID()
+	replies, likes := uniqueID()+"/replies", uniqueID()+"/likes"
+	require.NoError(t, s.AddToCollection(ctx, replies, item))
+	require.NoError(t, s.AddToCollection(ctx, likes, item))
+
+	require.NoError(t, s.RemoveFromCollections(ctx, "/replies", item))
+	ok, err := s.CollectionContains(ctx, replies, item)
+	require.NoError(t, err)
+	assert.False(t, ok, "still in replies")
+	ok, err = s.CollectionContains(ctx, likes, item)
+	require.NoError(t, err)
+	assert.True(t, ok, "removed from likes")
+}

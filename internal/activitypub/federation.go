@@ -30,7 +30,8 @@ const (
 )
 
 // inbox accepts Follow, Undo{Follow}, Accept/Reject of our own Follows,
-// Create{Note}, and Like, Announce and their Undo from remote actors. Every request must carry a valid HTTP Signature from
+// Create, Update and Delete of notes, and Like, Announce and their Undo from
+// remote actors. Every request must carry a valid HTTP Signature from
 // the actor named in the activity.
 func (s *Server) inbox(w http.ResponseWriter, r *http.Request) {
 	local, ok := s.lookupActor(w, r, r.PathValue("username"))
@@ -127,6 +128,41 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request) {
 			log.Printf("inbox %s: ignoring Create from %s: %v", local.Username, signer, err)
 		}
 
+	case act.Match(vocab.UpdateType):
+		// Profile updates (Update{Person}) aren't handled; only notes are.
+		note, err := remoteNote(signer, act)
+		if err != nil {
+			log.Printf("inbox %s: ignoring Update from %s: %v", local.Username, signer, err)
+			break
+		}
+		var content string
+		if c := note.Content.First(); c != nil {
+			content = c.String()
+		}
+		if err := s.store.UpdateInboxNotes(r.Context(), note.ID.String(), signer, content); err != nil {
+			util.ServerError(w, err)
+			return
+		}
+		log.Printf("inbox %s: %s updated %s", local.Username, signer, note.ID)
+
+	case act.Match(vocab.DeleteType):
+		// The object may be an IRI, a Tombstone or the note itself. Deletes of
+		// whole actors find no notes and change nothing.
+		id := act.Object.GetLink().String()
+		if vocab.IsNil(act.Object) || !sameHost(id, signer) {
+			log.Printf("inbox %s: ignoring Delete from %s of an object on another host", local.Username, signer)
+			break
+		}
+		err := s.store.DeleteInboxNotes(r.Context(), id, signer)
+		if err == nil {
+			err = s.store.RemoveFromCollections(r.Context(), "/replies", id)
+		}
+		if err != nil {
+			util.ServerError(w, err)
+			return
+		}
+		log.Printf("inbox %s: %s deleted %s", local.Username, signer, id)
+
 	case act.Match(vocab.RejectType):
 		follow, err := s.findFollow(r.Context(), local, signer)
 		if err == nil {
@@ -183,24 +219,39 @@ func (s *Server) acceptFollow(ctx context.Context, local *store.Actor, followerU
 	return nil
 }
 
-// receiveNote stores the Note in a Create sent to local's inbox. The note must
-// be embedded, attributed to the signer and hosted on the signer's server, and
-// local must follow the signer or be addressed directly.
-func (s *Server) receiveNote(ctx context.Context, local *store.Actor, signer string, act *vocab.Activity) error {
+// sameHost reports whether the URLs a and b have the same, non-empty host.
+func sameHost(a, b string) bool {
+	au, err1 := url.Parse(a)
+	bu, err2 := url.Parse(b)
+	return err1 == nil && err2 == nil && au.Host != "" && strings.EqualFold(au.Host, bu.Host)
+}
+
+// remoteNote returns the Note embedded in act (a Create or Update) after
+// checking that it is attributed to the signer and hosted on the signer's
+// server.
+func remoteNote(signer string, act *vocab.Activity) (*vocab.Object, error) {
 	if vocab.IsNil(act.Object) || vocab.IsIRI(act.Object) {
-		return errors.New("object is not embedded")
+		return nil, errors.New("object is not embedded")
 	}
 	obj, err := vocab.ToObject(act.Object)
 	if err != nil || !obj.Match(vocab.NoteType) {
-		return errors.New("object is not a Note")
+		return nil, errors.New("object is not a Note")
 	}
 	if obj.AttributedTo == nil || obj.AttributedTo.GetLink().String() != signer {
-		return errors.New("note is not attributed to the signer")
+		return nil, errors.New("note is not attributed to the signer")
 	}
-	objURL, err1 := url.Parse(obj.ID.String())
-	signerURL, err2 := url.Parse(signer)
-	if err1 != nil || err2 != nil || !strings.EqualFold(objURL.Host, signerURL.Host) {
-		return fmt.Errorf("note id %q is not on the signer's host", obj.ID)
+	if !sameHost(obj.ID.String(), signer) {
+		return nil, fmt.Errorf("note id %q is not on the signer's host", obj.ID)
+	}
+	return obj, nil
+}
+
+// receiveNote stores the Note in a Create sent to local's inbox. The note must
+// pass remoteNote, and local must follow the signer or be addressed directly.
+func (s *Server) receiveNote(ctx context.Context, local *store.Actor, signer string, act *vocab.Activity) error {
+	obj, err := remoteNote(signer, act)
+	if err != nil {
+		return err
 	}
 
 	me := vocab.IRI(local.ActorURI)
