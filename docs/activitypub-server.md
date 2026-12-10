@@ -90,7 +90,7 @@ Fixed values that used to be variables:
 | `POST /logout` | Clears the session, then ends the Keycloak SSO session through its end-session endpoint and returns to `SALPUB_HOSTNAME`. |
 | `POST /notes` | Publishes a note. Form fields: `content`, `to`, `cc` (see [Addressing](#addressing)), and optionally `in_reply_to`. Session-authenticated and protected against cross-origin posts. |
 | `GET /.well-known/webfinger?resource=acct:user@host` | WebFinger lookup. |
-| `GET /users/{username}` | Actor (`Person`) with its public key and `endpoints.proxyUrl`. |
+| `GET /users/{username}` | Actor (`Person`) with its public key and `endpoints` (`proxyUrl`, `oauthAuthorizationEndpoint`, `oauthTokenEndpoint`). |
 | `POST /proxy` | Fetches the remote object in form field `id`, signed as you, and returns it (see [Fetching remote objects](#fetching-remote-objects)). Session- or token-authenticated. |
 | `POST /follow`, `POST /unfollow` | Follow or unfollow the actor in form field `target` (see [Following](#following)). Session-authenticated and protected against cross-origin posts. |
 | `POST /users/{username}/inbox` | Accepts `Follow`, `Undo{Follow}`, `Accept`/`Reject` of the user's own follows, `Create{Note}`, and `Like`, `Announce` and their `Undo` (see [Inbox](#inbox) and [Likes, shares and replies](#likes-shares-and-replies)). Requires a valid HTTP Signature. |
@@ -309,6 +309,12 @@ Keycloak runs with its experimental `cimd` feature (`docker/keycloak/Dockerfile`
 has `client_id_metadata_document_supported: true`. The CLI then uses its
 [Client ID Metadata Document](https://evanp.github.io/ap/cimd.json) URL as its client ID instead of
 registering itself.
+
+Each actor document also points clients at the realm's OAuth endpoints, as the ActivityPub spec
+describes: `endpoints.oauthAuthorizationEndpoint` is
+`<SALPUB_HOSTNAME>/auth/realms/sal/protocol/openid-connect/auth` and `endpoints.oauthTokenEndpoint`
+is `<SALPUB_HOSTNAME>/auth/realms/sal/protocol/openid-connect/token`. A client that starts from an
+actor can find them there without the well-known discovery documents.
 
 The client is also set up in the realm (`docker/keycloak/sal.json`). The client:
 

@@ -61,6 +61,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	ap.OAuthIssuer = issuer
 
 	log.Printf("Using Keycloak issuer: %s", issuer)
 	app, err := web.New(ctx, web.Config{

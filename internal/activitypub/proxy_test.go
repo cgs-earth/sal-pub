@@ -1,6 +1,7 @@
 package activitypub
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -137,4 +138,26 @@ func TestActorDocumentHasProxyURL(t *testing.T) {
 	doc := marshalToMap(t, testActor())
 	endpoints, _ := doc["endpoints"].(map[string]any)
 	assert.Equal(t, "https://sal.example/proxy", endpoints["proxyUrl"])
+}
+
+func TestActorDocumentHasOAuthEndpoints(t *testing.T) {
+	s, err := New(nil, "https://sal.example")
+	require.NoError(t, err)
+	s.OAuthIssuer = "https://sal.example/auth/realms/sal"
+
+	data, err := marshal(s.actorDocument(testActor()))
+	require.NoError(t, err)
+	var doc struct {
+		Endpoints map[string]string `json:"endpoints"`
+	}
+	require.NoError(t, json.Unmarshal(data, &doc))
+	assert.Equal(t, "https://sal.example/auth/realms/sal/protocol/openid-connect/auth", doc.Endpoints["oauthAuthorizationEndpoint"])
+	assert.Equal(t, "https://sal.example/auth/realms/sal/protocol/openid-connect/token", doc.Endpoints["oauthTokenEndpoint"])
+}
+
+func TestActorDocumentOmitsOAuthEndpointsWithoutIssuer(t *testing.T) {
+	doc := marshalToMap(t, testActor())
+	endpoints, _ := doc["endpoints"].(map[string]any)
+	assert.NotContains(t, endpoints, "oauthAuthorizationEndpoint")
+	assert.NotContains(t, endpoints, "oauthTokenEndpoint")
 }
