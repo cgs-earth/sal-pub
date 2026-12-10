@@ -35,6 +35,11 @@ type Server struct {
 	baseURL string // e.g. https://sal.example.org, no trailing slash
 	domain  string // host[:port] used in acct: handles
 	client  *http.Client
+
+	// OAuthIssuer is the public URL of the Keycloak realm that issues the
+	// tokens clients use, e.g. https://sal.example.org/auth/realms/sal. When
+	// set, actor documents advertise its authorization and token endpoints.
+	OAuthIssuer string
 }
 
 // New returns a Server whose actor and object URIs live under baseURL.
@@ -205,6 +210,10 @@ func (s *Server) actorDocument(a *store.Actor) *vocab.Person {
 	p.Followers = id.AddPath("followers")
 	p.Following = id.AddPath("following")
 	p.Endpoints = &vocab.Endpoints{ProxyURL: vocab.IRI(s.baseURL + "/proxy")} // ServeProxy
+	if s.OAuthIssuer != "" {
+		p.Endpoints.OauthAuthorizationEndpoint = vocab.IRI(s.OAuthIssuer + "/protocol/openid-connect/auth")
+		p.Endpoints.OauthTokenEndpoint = vocab.IRI(s.OAuthIssuer + "/protocol/openid-connect/token")
+	}
 	p.PublicKey = vocab.PublicKey{
 		ID:           vocab.IRI(a.PublicKeyID),
 		Owner:        id,
