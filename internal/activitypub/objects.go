@@ -135,7 +135,7 @@ func (s *Server) updateObject(ctx context.Context, a *store.Actor, obj *vocab.Ob
 	update.Published = obj.Updated
 	if isNote {
 		update.To, update.CC = obj.To, obj.CC
-		if err := s.store.UpdateInboxNotes(ctx, obj.ID.String(), obj.Content.First().String()); err != nil {
+		if err := s.store.UpdateInboxNotes(ctx, obj.ID.String(), a.ActorURI, obj.Content.First().String()); err != nil {
 			return nil, err
 		}
 		payload, err := marshal(update)
@@ -174,7 +174,7 @@ func (s *Server) deleteObject(ctx context.Context, a *store.Actor, id string) (*
 				return nil, err
 			}
 		}
-		if err := s.store.DeleteInboxNotes(ctx, id); err != nil {
+		if err := s.store.DeleteInboxNotes(ctx, id, a.ActorURI); err != nil {
 			return nil, err
 		}
 		payload, err := marshal(del)

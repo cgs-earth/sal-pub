@@ -165,8 +165,15 @@ as any other client would. Only a note's author can change it.
 - **Delete** asks for confirmation, removes the note and sends a `Delete` with a `Tombstone` to the
   same inboxes. Remote servers decide for themselves whether to honor it.
 
-Copies in local users' inboxes are updated or removed directly. Incoming `Update` and `Delete`
-activities from remote servers are not handled yet, so remote notes in your inbox don't change.
+Copies in local users' inboxes are updated or removed directly.
+
+Remote servers' `Update` and `Delete` activities change the notes in your inbox the same way. An
+`Update` must embed the edited `Note`, which has to be attributed to the signer and hosted on the
+signer's server. It replaces the content of that note wherever it was delivered, but doesn't add
+the note to inboxes that never received it. A `Delete` can name the note by id or embed a
+`Tombstone`. It removes the note from inboxes and from the replies of local notes, if the id is on
+the signer's server. Each change only applies to notes attributed to the signer. Profile updates
+(`Update` of an actor) and account deletions are ignored.
 
 ## Following
 

@@ -220,3 +220,15 @@ func (s *Store) RemoveFromCollection(ctx context.Context, collectionID, itemID s
 	}
 	return nil
 }
+
+// RemoveFromCollections removes itemID from every collection whose id ends in
+// suffix (such as "/replies").
+func (s *Store) RemoveFromCollections(ctx context.Context, suffix, itemID string) error {
+	if _, err := s.db.ExecContext(ctx,
+		`DELETE FROM collection_items WHERE item_id = $1 AND right(collection_id, length($2)) = $2`,
+		itemID, suffix,
+	); err != nil {
+		return fmt.Errorf("remove from collections: %w", err)
+	}
+	return nil
+}
