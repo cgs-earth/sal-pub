@@ -3,7 +3,7 @@
 # separate terms of service, privacy policy, and support
 # documentation.
 
-name: publish images
+name: Publish Images
 
 on:
   push:
@@ -16,6 +16,7 @@ jobs:
   # Push images to GitHub Container Registry and, when the GCP_* repository
   # variables are set, to the Artifact Registry repository from deploy/gcp.
   push:
+    name: Publish ${{ matrix.image }}
     runs-on: ubuntu-latest
     permissions:
       packages: write
@@ -26,9 +27,9 @@ jobs:
         include:
           - image: salpub
             context: .
-          - image: keycloak
+          - image: salpub-keycloak
             context: docker/keycloak
-          - image: caddy
+          - image: salpub-caddy
             context: docker/caddy
 
     steps:
