@@ -16,7 +16,7 @@ build() { # name, context
 	docker buildx build --platform linux/amd64 --push -t "$registry/$1:$tag" "$2"
 }
 build salpub "$root"
-build keycloak "$root/docker/keycloak"
-build caddy "$root/docker/caddy"
+build salpub-keycloak "$root/docker/keycloak"
+build salpub-caddy "$root/docker/caddy"
 
-echo "Pushed $registry/{salpub,keycloak,caddy}:$tag"
+echo "Pushed $registry/{salpub,salpub-keycloak,salpub-caddy}:$tag"

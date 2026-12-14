@@ -4,8 +4,8 @@ locals {
   registry = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.images.repository_id}"
   images = {
     salpub   = "${local.registry}/salpub:${var.image_tag}"
-    keycloak = "${local.registry}/keycloak:${var.image_tag}"
-    caddy    = "${local.registry}/caddy:${var.image_tag}"
+    keycloak = "${local.registry}/salpub-keycloak:${var.image_tag}"
+    caddy    = "${local.registry}/salpub-caddy:${var.image_tag}"
   }
 }
 
