@@ -66,6 +66,24 @@ Build with a new tag, set `image_tag` to it, and apply:
 tofu apply -var image_tag=v2
 ```
 
+### From GitHub Actions
+
+`.github/workflows/image.yml` builds the three images on every push to `main` and every tag, and
+tags each with the short commit SHA (the same tag `build-images.sh "…" "$(git rev-parse --short HEAD)"`
+gives). It pushes them to ghcr.io and, once these repository variables are set (Settings → Secrets
+and variables → Actions → Variables), to Artifact Registry too:
+
+| Variable | Value |
+|---|---|
+| `GCP_REGISTRY` | `tofu output -raw registry` |
+| `GCP_REGION` | `region` |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | `tofu output -raw github_workload_identity_provider` |
+| `GCP_SERVICE_ACCOUNT` | `tofu output -raw github_service_account` |
+
+The workflow logs in through Workload Identity Federation (`github.tf`), so there is no key to store.
+Only `main` and tags of `github_repository` are trusted, and the service account can only write
+to this registry. To deploy a build, apply with its SHA: `tofu apply -var image_tag=<sha>`.
+
 sal-pub runs its database migrations on start. The Keycloak realm is imported only on its very
 first start (`--import-realm` skips an existing realm), so later changes to
 `docker/keycloak/sal.json` or `identity_providers` must be made in the admin console.

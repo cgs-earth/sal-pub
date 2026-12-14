@@ -25,6 +25,12 @@ variable "image_tag" {
   type        = string
 }
 
+variable "github_repository" {
+  description = "GitHub repository (owner/name) whose image workflow may push to Artifact Registry, from main and tags only."
+  type        = string
+  default     = "cgs-earth/sal-pub"
+}
+
 variable "db_tier" {
   description = "Cloud SQL machine tier."
   type        = string

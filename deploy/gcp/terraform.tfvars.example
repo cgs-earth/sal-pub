@@ -6,6 +6,7 @@ image_tag  = "v1"
 # region              = "us-central1"
 # salpub_replicas     = 2
 # deletion_protection = true
+# github_repository   = "cgs-earth/sal-pub"
 
 # Same names as in .env.default; leave out providers you don't use.
 identity_providers = {
